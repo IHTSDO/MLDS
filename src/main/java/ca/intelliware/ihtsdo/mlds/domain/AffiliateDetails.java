@@ -7,8 +7,6 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
-import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
-import org.hibernate.search.mapper.pojo.mapping.definition.annotation.IndexedEmbedded;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.KeywordField;
 
 import java.time.Instant;
@@ -16,7 +14,6 @@ import java.time.Instant;
 
 @Entity
 @Table(name="affiliate_details")
-@Indexed
 @SQLRestriction("inactive_at IS NULL")
 @SQLDelete(sql="UPDATE affiliate_details SET inactive_at = now() WHERE affiliate_details_id = ?")
 public class AffiliateDetails extends BaseEntity {
@@ -45,7 +42,6 @@ public class AffiliateDetails extends BaseEntity {
 			this.organizationName = other.organizationName;
 			this.address = other.address != null ? new MailingAddress(other.address) : null;
 			this.billingAddress = other.billingAddress != null ? new MailingAddress(other.billingAddress) : null;
-			this.affiliate = other.affiliate;
 			this.acceptNotifications = other.acceptNotifications;
 			this.countryNotificationsOnly = other.countryNotificationsOnly;
 		}
@@ -118,7 +114,6 @@ public class AffiliateDetails extends BaseEntity {
 	})
 	@AssociationOverrides(@AssociationOverride(name="country", joinColumns=@JoinColumn(name="country_iso_code_2")))
 	@Embedded
-	@IndexedEmbedded
 	MailingAddress address;
 
 	@Column(name="organization_name")
@@ -132,12 +127,7 @@ public class AffiliateDetails extends BaseEntity {
 	})
 	@AssociationOverrides(@AssociationOverride(name="country", joinColumns=@JoinColumn(name="billing_country_iso_code_2")))
 	@Embedded
-	@IndexedEmbedded
 	MailingAddress billingAddress;
-
-
-	@OneToOne(mappedBy = "affiliateDetails")
-	private Affiliate affiliate;
 
 
 	transient boolean acceptNotifications = true;

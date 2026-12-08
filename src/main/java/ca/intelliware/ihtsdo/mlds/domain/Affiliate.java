@@ -12,9 +12,11 @@ import org.apache.commons.lang3.Validate;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.search.engine.backend.types.Searchable;
+import org.hibernate.search.mapper.pojo.automaticindexing.ReindexOnUpdate;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.GenericField;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.IndexedEmbedded;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.IndexingDependency;
 
 
 import java.time.Instant;
@@ -58,12 +60,12 @@ public class Affiliate extends BaseEntity {
 	@OneToOne
 	@JoinColumn(name="affiliate_details_id")
 	@IndexedEmbedded
+	@IndexingDependency(reindexOnUpdate = ReindexOnUpdate.SHALLOW)
 	AffiliateDetails affiliateDetails;
 
 	@JsonIgnoreProperties({"affiliate"})
 	@OneToOne()
 	@JoinColumn(name="application_id")
-	@IndexedEmbedded
 	PrimaryApplication application;
 
 	@JsonIgnoreProperties({"affiliate"})
@@ -82,9 +84,8 @@ public class Affiliate extends BaseEntity {
 	@Column(name="notes_internal")
 	String notesInternal;
 
-    @OneToOne()
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name="affiliate_id")
-	@IndexedEmbedded
     ViewAffiliateApplicationCountries approvedCountries;
 
 	@Enumerated(EnumType.STRING)

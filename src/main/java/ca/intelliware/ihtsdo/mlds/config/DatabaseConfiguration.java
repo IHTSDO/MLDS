@@ -451,6 +451,18 @@ public class DatabaseConfiguration implements EnvironmentAware {
             );
         }
 
+        String maxFetchDepth =
+            env.getProperty(
+                "spring.jpa.properties.hibernate.max_fetch_depth"
+            );
+
+        if (maxFetchDepth != null && !maxFetchDepth.isBlank()) {
+            additionalProperties.put(
+                "hibernate.max_fetch_depth",
+                maxFetchDepth
+            );
+        }
+
         entityManagerFactory.setJpaProperties(
             additionalProperties
         );
