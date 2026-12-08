@@ -6,6 +6,7 @@ import ca.intelliware.ihtsdo.mlds.domain.User;
 import ca.intelliware.ihtsdo.mlds.repository.AffiliateRepository;
 import ca.intelliware.ihtsdo.mlds.repository.UserRepository;
 import ca.intelliware.ihtsdo.mlds.security.AuthoritiesConstants;
+import ca.intelliware.ihtsdo.mlds.service.AuditEventService;
 import ca.intelliware.ihtsdo.mlds.service.UserService;
 import ca.intelliware.ihtsdo.mlds.web.rest.dto.AffiliateDetailsResponseDTO;
 import com.codahale.metrics.annotation.Timed;
@@ -30,14 +31,22 @@ import java.util.*;
 @RequestMapping("/api")
 public class UserResource {
 
+    private static final String EVENT_TRIGGERED_AUTO_DEACTIVATION = "TRIGGERED_AUTO_DEACTIVATION";
+
     private final Logger log = LoggerFactory.getLogger(UserResource.class);
 
     @Autowired
     UserRepository userRepository;
 
-    public UserResource(UserService userService, AffiliateRepository affiliateRepository) {
+    private final AuditEventService auditEventService;
+
+    public UserResource(
+        UserService userService,
+        AffiliateRepository affiliateRepository,
+        AuditEventService auditEventService) {
         this.userService = userService;
         this.affiliateRepository = affiliateRepository;
+        this.auditEventService = auditEventService;
     }
 
     AffiliateRepository affiliateRepository;
@@ -109,7 +118,14 @@ public class UserResource {
         try {
 
             userService.removeUsageReports();
-            return ResponseEntity.ok("Pendind Applications Removed successfully");
+
+            Map<String, String> auditData = new HashMap<>();
+            auditData.put("action", "Triggered auto deactivation");
+            auditData.put("status", "SUCCESS");
+            auditData.put("message", "Triggered auto deactivation");
+            auditEventService.logAuditableEvent(EVENT_TRIGGERED_AUTO_DEACTIVATION, auditData);
+
+            return ResponseEntity.ok("Pending Applications Removed successfully");
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User or related data not found");
         } catch (Exception e) {

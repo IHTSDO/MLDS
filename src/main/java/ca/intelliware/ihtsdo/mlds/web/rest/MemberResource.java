@@ -6,6 +6,8 @@ import ca.intelliware.ihtsdo.mlds.repository.BlobHelper;
 import ca.intelliware.ihtsdo.mlds.repository.FileRepository;
 import ca.intelliware.ihtsdo.mlds.repository.MemberRepository;
 import ca.intelliware.ihtsdo.mlds.security.AuthoritiesConstants;
+import ca.intelliware.ihtsdo.mlds.security.ihtsdo.CurrentSecurityContext;
+import ca.intelliware.ihtsdo.mlds.service.AuditEventService;
 import ca.intelliware.ihtsdo.mlds.web.SessionService;
 import ca.intelliware.ihtsdo.mlds.web.rest.dto.AutoDeactivationMemberDTO;
 import ca.intelliware.ihtsdo.mlds.web.rest.dto.MemberDTO;
@@ -32,12 +34,15 @@ import java.sql.Blob;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 
 @RestController
 public class MemberResource {
+    private static final String EVENT_MEMBER_ACTIVE_UPDATED = "MEMBER_ACTIVE_UPDATED";
+
     private final Logger log = LoggerFactory.getLogger(MemberResource.class);
 
     @Resource
@@ -50,6 +55,10 @@ public class MemberResource {
     BlobHelper blobHelper;
     @Resource
     EntityManager entityManager;
+    @Resource
+    CurrentSecurityContext currentSecurityContext;
+    @Resource
+    AuditEventService auditEventService;
 
     @RequestMapping(value = Routes.MEMBERS,
             method = RequestMethod.GET,
@@ -286,24 +295,9 @@ public class MemberResource {
         return new ResponseEntity<>(new MemberDTO(member), HttpStatus.OK);
     }
 
-    @PostMapping(value = Routes.CREATE_MEMBER_ACTIVE,
-        produces = "application/json")
-    @PermitAll
-    @Transactional
-    @Timed
-    public ResponseEntity<Member> createMemberActive(
-        @PathVariable String memberKey) {
-
-        Member member = memberRepository.findOneByKey(memberKey);
-
-        member.setMemberActive(true);
-
-        return ResponseEntity.ok(member);
-    }
-
     @PutMapping(value = Routes.UPDATE_MEMBER_ACTIVE,
         produces = "application/json")
-    @PermitAll
+    @RolesAllowed({AuthoritiesConstants.STAFF, AuthoritiesConstants.ADMIN})
     @Timed
     @Transactional
     public ResponseEntity<Member> updateMemberActive(
@@ -311,7 +305,21 @@ public class MemberResource {
         @RequestParam Boolean memberActive) {
 
         Member member = memberRepository.findOneByKey(memberKey);
+        if (member == null) {
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
+        if (!currentSecurityContext.isAdmin() && !currentSecurityContext.isStaffFor(member)) {
+            return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+        }
+
         member.setMemberActive(memberActive);
+        memberRepository.save(member);
+
+        Map<String, String> auditData = new HashMap<>();
+        auditData.put("member.key", member.getKey());
+        auditData.put("member.active", String.valueOf(memberActive));
+        auditData.put("message", "Member " + member.getKey() + " active status set to " + memberActive);
+        auditEventService.logAuditableEvent(EVENT_MEMBER_ACTIVE_UPDATED, auditData);
 
         return ResponseEntity.ok(member);
     }

@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ca.intelliware.ihtsdo.mlds.domain.Member;
 import ca.intelliware.ihtsdo.mlds.repository.FileRepository;
 import ca.intelliware.ihtsdo.mlds.repository.MemberRepository;
+import ca.intelliware.ihtsdo.mlds.security.ihtsdo.CurrentSecurityContext;
+import ca.intelliware.ihtsdo.mlds.service.AuditEventService;
 import ca.intelliware.ihtsdo.mlds.web.SessionService;
 
 public class MemberResourceTest {
@@ -38,6 +40,12 @@ public class MemberResourceTest {
     @Mock
     private SessionService sessionService;
 
+    @Mock
+    private CurrentSecurityContext currentSecurityContext;
+
+    @Mock
+    private AuditEventService auditEventService;
+
     private MockMvc restUserMockMvc;
 
     @Before
@@ -48,6 +56,8 @@ public class MemberResourceTest {
         memberResource.memberRepository = memberRepository;
         memberResource.fileRepository = fileRepository;
         memberResource.sessionService = sessionService;
+        memberResource.currentSecurityContext = currentSecurityContext;
+        memberResource.auditEventService = auditEventService;
 
         restUserMockMvc = MockMvcBuilders
             .standaloneSetup(memberResource)
@@ -291,5 +301,88 @@ public class MemberResourceTest {
             .andExpect(status().isNotFound());
 
         Mockito.verify(memberRepository).findOneByKey(memberKey);
+    }
+
+    @Test
+    public void updateMemberActiveShouldAllowAdminForAnyMember() throws Exception {
+        String memberKey = "SE";
+        Member member = new Member(memberKey, 1L);
+        member.setMemberActive(false);
+
+        Mockito.when(memberRepository.findOneByKey(memberKey)).thenReturn(member);
+        Mockito.when(currentSecurityContext.isAdmin()).thenReturn(true);
+
+        restUserMockMvc.perform(
+                put(Routes.UPDATE_MEMBER_ACTIVE, memberKey)
+                    .param("memberActive", "true")
+                    .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.key").value(memberKey));
+
+        assertThat(member.getMemberActive(), equalTo(true));
+        Mockito.verify(memberRepository).save(member);
+        Mockito.verify(auditEventService).logAuditableEvent(
+            Mockito.eq("MEMBER_ACTIVE_UPDATED"),
+            Mockito.argThat(data ->
+                "SE".equals(data.get("member.key")) && "true".equals(data.get("member.active"))));
+    }
+
+    @Test
+    public void updateMemberActiveShouldAllowStaffForOwnMember() throws Exception {
+        String memberKey = "SE";
+        Member member = new Member(memberKey, 1L);
+        member.setMemberActive(true);
+
+        Mockito.when(memberRepository.findOneByKey(memberKey)).thenReturn(member);
+        Mockito.when(currentSecurityContext.isAdmin()).thenReturn(false);
+        Mockito.when(currentSecurityContext.isStaffFor(member)).thenReturn(true);
+
+        restUserMockMvc.perform(
+                put(Routes.UPDATE_MEMBER_ACTIVE, memberKey)
+                    .param("memberActive", "false")
+                    .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.key").value(memberKey));
+
+        assertThat(member.getMemberActive(), equalTo(false));
+        Mockito.verify(memberRepository).save(member);
+        Mockito.verify(auditEventService).logAuditableEvent(
+            Mockito.eq("MEMBER_ACTIVE_UPDATED"),
+            Mockito.argThat(data ->
+                "SE".equals(data.get("member.key")) && "false".equals(data.get("member.active"))));
+    }
+
+    @Test
+    public void updateMemberActiveShouldForbidStaffForOtherMember() throws Exception {
+        String memberKey = "SE";
+        Member member = new Member(memberKey, 1L);
+        member.setMemberActive(true);
+
+        Mockito.when(memberRepository.findOneByKey(memberKey)).thenReturn(member);
+        Mockito.when(currentSecurityContext.isAdmin()).thenReturn(false);
+        Mockito.when(currentSecurityContext.isStaffFor(member)).thenReturn(false);
+
+        restUserMockMvc.perform(
+                put(Routes.UPDATE_MEMBER_ACTIVE, memberKey)
+                    .param("memberActive", "false")
+                    .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isForbidden());
+
+        Mockito.verify(memberRepository, never()).save(Mockito.any(Member.class));
+    }
+
+    @Test
+    public void updateMemberActiveShouldReturnNotFoundForUnknownMember() throws Exception {
+        String memberKey = "ZZ";
+
+        Mockito.when(memberRepository.findOneByKey(memberKey)).thenReturn(null);
+
+        restUserMockMvc.perform(
+                put(Routes.UPDATE_MEMBER_ACTIVE, memberKey)
+                    .param("memberActive", "true")
+                    .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound());
+
+        Mockito.verify(memberRepository, never()).save(Mockito.any(Member.class));
     }
 }

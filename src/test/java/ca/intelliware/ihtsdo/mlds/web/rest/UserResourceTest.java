@@ -13,6 +13,7 @@ import ca.intelliware.ihtsdo.mlds.domain.Member;
 import ca.intelliware.ihtsdo.mlds.domain.User;
 import ca.intelliware.ihtsdo.mlds.repository.AffiliateRepository;
 import ca.intelliware.ihtsdo.mlds.repository.MemberRepository;
+import ca.intelliware.ihtsdo.mlds.service.AuditEventService;
 import ca.intelliware.ihtsdo.mlds.service.UserService;
 import ca.intelliware.ihtsdo.mlds.web.rest.dto.AffiliateDetailsResponseDTO;
 import jakarta.transaction.Transactional;
@@ -58,6 +59,9 @@ public class UserResourceTest extends MySqlTestContainerTest {
     @Mock
     public UserService userService;
 
+    @Mock
+    public AuditEventService auditEventService;
+
     private AutoCloseable mocks;
 
     private MockMvc restUserMockMvc;
@@ -68,7 +72,7 @@ public class UserResourceTest extends MySqlTestContainerTest {
     public void setup() {
         mocks = MockitoAnnotations.openMocks(this);
 
-        userResource = new UserResource(userService, affiliateRepository);
+        userResource = new UserResource(userService, affiliateRepository, auditEventService);
         userResource.userRepository = userRepository;
         userResource.userService = userService;
         userResource.affiliateRepository = affiliateRepository;
@@ -275,6 +279,18 @@ public class UserResourceTest extends MySqlTestContainerTest {
             .andExpect(content().string("Affiliate not found."));
     }
 
+    @Test
+    public void testRunShouldLogAuditEvent() throws Exception {
+        restUserMockMvc.perform(get("/api/testRun")
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk());
 
+        Mockito.verify(userService).removeUsageReports();
+        Mockito.verify(auditEventService).logAuditableEvent(
+            Mockito.eq("TRIGGERED_AUTO_DEACTIVATION"),
+            Mockito.argThat(data ->
+                "Triggered auto deactivation".equals(data.get("action"))
+                    && "SUCCESS".equals(data.get("status"))));
+    }
 
 }
