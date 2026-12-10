@@ -224,6 +224,14 @@ public class HttpAuthAdaptor {
             return userInfo;
 
         } catch (HttpClientErrorException exception) {
+            if (exception.getStatusCode() == HttpStatus.UNAUTHORIZED
+                || exception.getStatusCode() == HttpStatus.FORBIDDEN) {
+                logger.warn(
+                    "IMS rejected cookie with HTTP {}",
+                    exception.getStatusCode()
+                );
+                return null;
+            }
             throw new IOException(
                 "Unable to recover user account details by cookie. "
                     + "Received HTTP: "

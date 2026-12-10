@@ -39,6 +39,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.HttpClientErrorException;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 
@@ -245,14 +246,24 @@ public class AccountResource {
         if (user != null) {
         	userDto = createUserDtoFromUser(user);
         } else {
-        	CentralAuthUserInfo userInfo = httpAuthAdaptor.getUserAccountInfo(currentSecurityContext.getCurrentUserName(), null);
-        	if (userInfo != null) {
-                userDto = createUserDtoFromRemoteUserInfo(userInfo);
-        	} else {
-        		// We must be in a very odd state.  Maybe the admin changed our login id.
-        		// Let's logout so the user can refresh and recover.
-        		currentSecurityContext.logout();
-            	return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+        	try {
+        		CentralAuthUserInfo userInfo = httpAuthAdaptor.getUserAccountInfo(currentSecurityContext.getCurrentUserName(), null);
+        		if (userInfo != null) {
+        			userDto = createUserDtoFromRemoteUserInfo(userInfo);
+        		} else {
+        			// We must be in a very odd state.  Maybe the admin changed our login id.
+        			// Let's logout so the user can refresh and recover.
+        			currentSecurityContext.logout();
+        			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        		}
+        	} catch (IOException e) {
+        		if (e.getCause() instanceof HttpClientErrorException httpEx
+        				&& (httpEx.getStatusCode() == HttpStatus.UNAUTHORIZED
+        				|| httpEx.getStatusCode() == HttpStatus.FORBIDDEN)) {
+        			currentSecurityContext.logout();
+        			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        		}
+        		throw e;
         	}
         }
 
