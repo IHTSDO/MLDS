@@ -82,7 +82,7 @@ public class UserResource {
 
     @PostMapping(value = "/getUserDetails")
     @Timed
-    @RolesAllowed(AuthoritiesConstants.ADMIN)
+    @RolesAllowed({AuthoritiesConstants.ADMIN,AuthoritiesConstants.STAFF})
     public ResponseEntity<AffiliateDetailsResponseDTO> getUserDetails(@RequestParam String login, @RequestParam Long affiliateDetailsId) {
         log.debug("REST request to get User : {}", login);
 
@@ -98,7 +98,7 @@ public class UserResource {
 
 
     @PostMapping(value = "/updatePrimaryEmail")
-    @RolesAllowed(AuthoritiesConstants.ADMIN)
+    @RolesAllowed({AuthoritiesConstants.ADMIN,AuthoritiesConstants.STAFF})
     @Timed
     public ResponseEntity<String> updatePrimaryEmail(@RequestParam String login, @RequestParam String updatedEmail) {
         try {
